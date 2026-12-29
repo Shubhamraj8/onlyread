@@ -550,6 +550,7 @@ async function excludeSite(): Promise<void> {
   const input = $<HTMLInputElement>('exclude-host');
   const r = await change<{ ok?: boolean; error?: string }>({ type: 'exclude:add', host: input.value });
   $('exclude-result').textContent = r?.error ?? '';
+  input.setAttribute('aria-invalid', String(Boolean(r?.error)));
   if (!r?.error) input.value = '';
 }
 /** Guards every excluded host again: the rows' own message, one host at a time, and one refresh after the last. */
@@ -624,7 +625,8 @@ function renderManaged(st: Status, sites: SiteView[]): void {
   $('managed-text').textContent = m || signedIn ? `${where}${applied}` : 'Your Pro account has a change for the sites guarded here.';
   $('managed-pending').textContent = st.managedPending ? `${st.managedPending}.` : '';
   // A change made here the account refused stays said until a later one is taken (background/cloud-sync.ts).
-  if (st.accountRefused) addNote(st.accountRefused, 'err', 'account');
+  // Not written again when it already says so: a screen reader would repeat it on every redraw.
+  if (st.accountRefused && $('account-result').textContent !== st.accountRefused) addNote(st.accountRefused, 'err', 'account');
   // The add box: to the account in Pro mode, with where it goes once there are two or more browsers.
   $<HTMLInputElement>('add-host').placeholder = pro ? 'Add any site, e.g. app.example.com' : 'Add any site to this browser, e.g. app.example.com';
   $('add-scope').hidden = !(pro && browsers > 1);
@@ -735,8 +737,9 @@ async function addSite(): Promise<void> {
   const before = lastSites;
   let r: SiteView[] | { ok: false; error: string } | undefined;
   // A host the background refuses (not a host, a public suffix) comes back as an error, not a lock: say why here.
-  try { r = await change<SiteView[] | { ok: false; error: string }>({ type: 'site:add', host, ...addScope() }); } catch (err) { addNote(err instanceof Error ? err.message : String(err), 'err', 'browser'); return; }
+  try { r = await change<SiteView[] | { ok: false; error: string }>({ type: 'site:add', host, ...addScope() }); } catch (err) { r = { ok: false, error: err instanceof Error ? err.message : String(err) }; }
   if (!r) return;
+  addInput.setAttribute('aria-invalid', String(!Array.isArray(r)));
   if (!Array.isArray(r)) { addNote(r.error, 'err', 'browser'); return; }
   addInput.value = '';
   // A host a verified site covers switches that site on rather than adding a copy: say so.
@@ -756,6 +759,8 @@ async function addSite(): Promise<void> {
 }
 $('add').addEventListener('click', () => void addSite());
 addInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') void addSite(); });
+// A refused host is no longer refused once it is edited.
+for (const box of [addInput, $('exclude-host')]) box.addEventListener('input', () => box.setAttribute('aria-invalid', 'false'));
 
 // ---- AI judge, own key: gateway, key and review model (shared with the first-run window).
 function keyResult(text: string, kind: '' | 'ok' | 'err' | 'warn' = ''): void { const el = $('key-result'); el.textContent = text; el.className = `result ${kind}`; }
