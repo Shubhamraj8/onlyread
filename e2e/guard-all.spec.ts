@@ -205,6 +205,16 @@ test('a host the exclude box refuses is announced and marks the box, until it is
   await expect(result).toBeEmpty();
   await expect(input).toHaveValue('');
   await expect(input).not.toHaveAttribute('aria-invalid', 'true');
+
+  // Edited while the refusal is on its way: it is about the old text, so the new one is not marked.
+  await input.fill('c..d');
+  await input.evaluate((el: HTMLInputElement) => {
+    document.getElementById('exclude-add')!.click();
+    el.value = 'edited.example.com';
+    el.dispatchEvent(new Event('input'));
+  });
+  await expect(result).toHaveText('That is not a host name (like app.example.com).');
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
   await options.close();
   await h.setPolicy({ guardAll: false, excludeSites: [] });
 });

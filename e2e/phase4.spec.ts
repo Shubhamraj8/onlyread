@@ -344,10 +344,13 @@ test('the add box says a host is already guarded when it was already in this bro
 });
 
 test('a host the add box refuses is announced and marks the box, until it is edited or a host is added', async () => {
+  await h.mock({ managed: { enabled: true, sites: {}, customSites: [FIXTURE] } });
+  await h.syncManaged();
   const options = await optionsPage();
   const addInput = options.locator('#add-host');
   const addButton = options.locator('#add');
   const result = options.locator('#add-result');
+  await expect(options.locator('#account-section')).toBeVisible();
   for (const line of [result, options.locator('#account-result')]) {
     await expect(line).toHaveAttribute('role', 'status');
     await expect(line).toHaveAttribute('aria-live', 'polite');
@@ -371,6 +374,16 @@ test('a host the add box refuses is announced and marks the box, until it is edi
   await addInput.evaluate((el: HTMLInputElement) => { el.value = 'accepted.example.com'; });
   await addButton.click();
   await expect(result).toHaveText('accepted.example.com added. It is guarded by the AI judge alone.');
+  await expect(addInput).not.toHaveAttribute('aria-invalid', 'true');
+
+  // Edited while the refusal is on its way: it is about the old text, so the new one is not marked.
+  await addInput.fill('c..d');
+  await addInput.evaluate((el: HTMLInputElement) => {
+    document.getElementById('add')!.click();
+    el.value = 'edited.example.com';
+    el.dispatchEvent(new Event('input'));
+  });
+  await expect(result).toHaveText('not a host: c..d');
   await expect(addInput).not.toHaveAttribute('aria-invalid', 'true');
   await options.close();
 });

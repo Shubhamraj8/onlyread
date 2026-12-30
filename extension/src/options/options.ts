@@ -612,9 +612,10 @@ $('guard-all').addEventListener('change', async (ev) => {
 });
 async function excludeSite(): Promise<void> {
   const input = $<HTMLInputElement>('exclude-host');
-  const r = await change<{ ok?: boolean; error?: string }>({ type: 'exclude:add', host: input.value });
+  const asked = input.value;
+  const r = await change<{ ok?: boolean; error?: string }>({ type: 'exclude:add', host: asked });
   $('exclude-result').textContent = r?.error ?? '';
-  input.setAttribute('aria-invalid', String(Boolean(r?.error)));
+  input.setAttribute('aria-invalid', String(Boolean(r?.error) && input.value === asked)); // not text typed since
   if (!r?.error) input.value = '';
 }
 /** Guards every excluded host again: the rows' own message, one host at a time, and one refresh after the last. */
@@ -796,14 +797,15 @@ $('monitor').addEventListener('change', (ev) => {
 /** The add box under this browser's sites. A host goes to the Pro account's list from the account page. */
 const addInput = $<HTMLInputElement>('add-host');
 async function addSite(): Promise<void> {
-  const host = addInput.value.trim().replace(/^https?:\/\//, '').split('/')[0] ?? '';
+  const asked = addInput.value;
+  const host = asked.trim().replace(/^https?:\/\//, '').split('/')[0] ?? '';
   if (!host) return;
   const before = lastSites;
   let r: SiteView[] | { ok: false; error: string } | undefined;
   // A host the background refuses (not a host, a public suffix) comes back as an error, not a lock: say why here.
   try { r = await change<SiteView[] | { ok: false; error: string }>({ type: 'site:add', host, ...addScope() }); } catch (err) { r = { ok: false, error: err instanceof Error ? err.message : String(err) }; }
   if (!r) return;
-  addInput.setAttribute('aria-invalid', String(!Array.isArray(r)));
+  addInput.setAttribute('aria-invalid', String(!Array.isArray(r) && addInput.value === asked)); // not text typed since
   if (!Array.isArray(r)) { addNote(r.error, 'err', 'browser'); return; }
   addInput.value = '';
   // A host a verified site covers switches that site on rather than adding a copy: say so.
